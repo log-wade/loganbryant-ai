@@ -1,4 +1,4 @@
-import { useRef, useMemo } from "react";
+import { useRef, useMemo, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { noise3D } from "@/utils/noise";
@@ -7,14 +7,13 @@ const DUST_COUNT = 500;
 const RADIUS = 18;
 
 export function BackgroundEnvironment() {
-  const pointsRef = useRef<THREE.Points>(null);
+  const geometryRef = useRef<THREE.BufferGeometry>(null);
 
   const { positions, initialPositions } = useMemo(() => {
     const pos = new Float32Array(DUST_COUNT * 3);
     const initPos = new Float32Array(DUST_COUNT * 3);
 
     for (let i = 0; i < DUST_COUNT; i++) {
-      // Random point in a sphere
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       const r = Math.pow(Math.random(), 0.5) * RADIUS;
@@ -35,12 +34,20 @@ export function BackgroundEnvironment() {
     return { positions: pos, initialPositions: initPos };
   }, []);
 
+  useEffect(() => {
+    const geom = geometryRef.current;
+    if (!geom) return;
+    geom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  }, [positions]);
+
   useFrame(({ clock }) => {
-    const pts = pointsRef.current;
-    if (!pts) return;
+    const geom = geometryRef.current;
+    if (!geom) return;
+
+    const posAttr = geom.getAttribute("position") as THREE.BufferAttribute | null;
+    if (!posAttr) return;
 
     const time = clock.elapsedTime * 0.02;
-    const posAttr = pts.geometry.getAttribute("position") as THREE.BufferAttribute;
     const posArray = posAttr.array as Float32Array;
 
     for (let i = 0; i < DUST_COUNT; i++) {
@@ -57,13 +64,8 @@ export function BackgroundEnvironment() {
   });
 
   return (
-    <points ref={pointsRef} frustumCulled={false}>
-      <bufferGeometry>
-        <bufferAttribute
-          attach="attributes-position"
-          args={[positions, 3]}
-        />
-      </bufferGeometry>
+    <points frustumCulled={false}>
+      <bufferGeometry ref={geometryRef} />
       <pointsMaterial
         size={0.025}
         color={new THREE.Color(0, 0.5, 0.4)}

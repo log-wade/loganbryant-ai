@@ -1,4 +1,4 @@
-import { useRef, useMemo } from "react";
+import { useRef, useMemo, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { NodeData, EdgeData } from "@/utils/networkGenerator";
@@ -18,7 +18,7 @@ interface Particle {
 const PARTICLE_COUNT = 300;
 
 export function FlowingParticles({ nodes, edges }: FlowingParticlesProps) {
-  const pointsRef = useRef<THREE.Points>(null);
+  const geometryRef = useRef<THREE.BufferGeometry>(null);
 
   const { particles, positions } = useMemo(() => {
     const p: Particle[] = [];
@@ -35,12 +35,20 @@ export function FlowingParticles({ nodes, edges }: FlowingParticlesProps) {
     return { particles: p, positions: pos };
   }, [edges.length]);
 
+  useEffect(() => {
+    const geom = geometryRef.current;
+    if (!geom) return;
+    geom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  }, [positions]);
+
   useFrame(({ clock }, delta) => {
-    const pts = pointsRef.current;
-    if (!pts) return;
+    const geom = geometryRef.current;
+    if (!geom) return;
+
+    const posAttr = geom.getAttribute("position") as THREE.BufferAttribute | null;
+    if (!posAttr) return;
 
     const time = clock.elapsedTime;
-    const posAttr = pts.geometry.getAttribute("position") as THREE.BufferAttribute;
     const posArray = posAttr.array as Float32Array;
 
     for (let i = 0; i < particles.length; i++) {
@@ -56,12 +64,10 @@ export function FlowingParticles({ nodes, edges }: FlowingParticlesProps) {
       const from = nodes[edge.from]!.position;
       const to = nodes[edge.to]!.position;
 
-      // Lerp between edge endpoints
       const x = from[0] + (to[0] - from[0]) * p.t;
       const y = from[1] + (to[1] - from[1]) * p.t;
       const z = from[2] + (to[2] - from[2]) * p.t;
 
-      // Small perpendicular noise offset for organic movement
       const noiseOffset = noise2D(p.t * 3 + i, time * 0.5) * 0.03;
 
       posArray[i * 3] = x + noiseOffset;
@@ -73,13 +79,8 @@ export function FlowingParticles({ nodes, edges }: FlowingParticlesProps) {
   });
 
   return (
-    <points ref={pointsRef} frustumCulled={false}>
-      <bufferGeometry>
-        <bufferAttribute
-          attach="attributes-position"
-          args={[positions, 3]}
-        />
-      </bufferGeometry>
+    <points frustumCulled={false}>
+      <bufferGeometry ref={geometryRef} />
       <pointsMaterial
         size={0.04}
         color={new THREE.Color(0, 8, 5)}
