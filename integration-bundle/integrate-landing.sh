@@ -874,20 +874,45 @@ else
 fi
 
 echo ""
+echo "==> Patching src/App.tsx with Landing route..."
+
+# Add Landing import if not already present
+if ! grep -q 'import Landing from' src/App.tsx 2>/dev/null; then
+  # Insert the Landing import after the last existing import line
+  LAST_IMPORT_LINE=$(grep -n '^import ' src/App.tsx | tail -1 | cut -d: -f1)
+  if [ -n "$LAST_IMPORT_LINE" ]; then
+    sed -i "${LAST_IMPORT_LINE}a\\import Landing from \"@/pages/Landing\";" src/App.tsx
+    echo "    Added Landing import to src/App.tsx"
+  else
+    echo "    WARNING: Could not find import lines in src/App.tsx. Please add manually:"
+    echo "      import Landing from \"@/pages/Landing\";"
+  fi
+else
+  echo "    Landing import already present in src/App.tsx"
+fi
+
+# Add Landing route if not already present
+if ! grep -q 'path="/landing"' src/App.tsx 2>/dev/null; then
+  # Insert the /landing route before the catch-all route or last </Routes>
+  if grep -q 'path="\*"' src/App.tsx; then
+    sed -i '/path="\*"/i\            <Route path="/landing" element={<Landing />} />' src/App.tsx
+    echo "    Added /landing route to src/App.tsx"
+  elif grep -q '</Routes>' src/App.tsx; then
+    sed -i '/<\/Routes>/i\            <Route path="/landing" element={<Landing />} />' src/App.tsx
+    echo "    Added /landing route to src/App.tsx"
+  else
+    echo "    WARNING: Could not find <Routes> block in src/App.tsx. Please add manually:"
+    echo "      <Route path=\"/landing\" element={<Landing />} />"
+  fi
+else
+  echo "    /landing route already present in src/App.tsx"
+fi
+
+echo ""
 echo "============================================================"
-echo "  DONE! Files created successfully."
+echo "  DONE! Files created and App.tsx patched."
 echo ""
-echo "  NEXT STEP: Add the route to your router."
-echo ""
-echo "  Open src/App.tsx and add:"
-echo ""
-echo "    import Landing from \"@/pages/Landing\";"
-echo ""
-echo "  Then add this inside your <Routes>:"
-echo ""
-echo "    <Route path=\"/landing\" element={<Landing />} />"
-echo ""
-echo "  Then push to GitHub:"
+echo "  Push to GitHub to deploy:"
 echo ""
 echo "    git add . && git commit -m \"Add 3D landing page\" && git push"
 echo ""
